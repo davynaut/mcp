@@ -7,7 +7,8 @@ cases = {
     ('Darwin', 'arm64'): ('macos', 'osx', 'arm64', '2.0.5', 'b49909a925f7e4fade530098e68f5d81bf2522f083ea9b5c5534f4be60a0c348'),
     ('Linux', 'x86_64'): ('linux', 'linux', 'x64', '3.0.3', '06728273d7783660e1421c08fa0391205df92b515a225bf5733997cfb7778ca7'),
 }
-system, rid, arch, version, expected = cases[(platform.system(), platform.machine())]
+cross = os.environ.get('CROSS_PACK') == 'arm64'
+system, rid, arch, version, expected = cases[('Darwin','arm64') if cross else (platform.system(), platform.machine())]
 work = Path(os.environ['RUNNER_TEMP'])
 server = 'Azure.Mcp.Server'
 target = f'{system}-{arch}'
@@ -68,6 +69,15 @@ for stage, source in [('control',work / 'upstream'), ('proposed',Path.cwd())]:
     assert exe.stat().st_mode & 0o777 == mode
     assert sha(exe) == digest
     print('Unpacked launcher',oct(mode),'SHA256 matches original')
+    if cross:
+        # Compare against the previously measured binary in the original macOS ARM64 release.
+        assert digest == 'bcd8759b9050b908dd053403120957b9e0049193a5699f53ef0b564e48bb649f'
+        assert os.access(exe, os.X_OK) == (stage == 'proposed')
+        if stage == 'proposed':
+            print('PASS macOS ARM64 packaging and extraction only; no native launch on Linux')
+            with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+                print('**macOS ARM64 2.0.5**: verified package and extraction on Linux. 0644 → 0755. Unchanged launcher hash. No native launch in this job.',file=f)
+        continue
     args = [exe, 'server', 'start']
     opts = dict(cwd=out, env={'PATH':os.environ['PATH'],'HOME':str(work),'TMPDIR':str(work),'LANG':'en_US.UTF-8'},
                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)

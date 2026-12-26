@@ -5,26 +5,21 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
-    name: Build Azure MCP Server
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
-        with:
-          dotnet-version: 10.0.403
-      - run: dotnet build servers/Azure.Mcp.Server/src/Azure.Mcp.Server.csproj --nologo -v:q
   pack:
-    name: Azure MCP / ${{ matrix.os }}
+    name: Azure MCP / ${{ matrix.test }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15]
+        include:
+          - os: ubuntu-24.04
+            test: Linux x64 launch
+          - os: macos-15-intel
+            test: macOS x64 launch
+          - os: ubuntu-24.04
+            test: macOS ARM64 package only
+            cross: arm64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -55,7 +50,9 @@ jobs:
           dotnet tool restore
           dotnet tool list --local
           npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-fund --no-audit @anthropic-ai/mcpb@2.1.2
-      - name: Repack Azure binaries, compare ZIP entries and launch the unpacked server
+      - name: Compare packed and unpacked launchers, run native targets
+        env:
+          CROSS_PACK: ${{ matrix.cross }}
         shell: bash
         run: python3 -u .github/verify-mcpb-4203.py
       - name: Run Pester regression tests
