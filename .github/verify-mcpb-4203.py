@@ -3,6 +3,7 @@ import errno, hashlib, json, os, platform, signal, subprocess, zipfile
 from pathlib import Path
 
 cases = {
+    ('Darwin', 'x86_64'): ('macos', 'osx', 'x64', '2.0.5', '31467197d07cf429e55b5d5a533c7c597f7fb60c053f062d72c10341d910e1ec'),
     ('Darwin', 'arm64'): ('macos', 'osx', 'arm64', '2.0.5', 'b49909a925f7e4fade530098e68f5d81bf2522f083ea9b5c5534f4be60a0c348'),
     ('Linux', 'x86_64'): ('linux', 'linux', 'x64', '3.0.3', '06728273d7783660e1421c08fa0391205df92b515a225bf5733997cfb7778ca7'),
 }
