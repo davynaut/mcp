@@ -1,0 +1,55 @@
+name: Verify MCPB packaging for 4203
+on:
+  push:
+    branches: [verify/mcpb-4203]
+permissions:
+  contents: read
+jobs:
+  pack:
+    name: Azure MCP / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 12
+      - name: Verify the proposed changes and create an upstream control
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -sm
+          test -z "$(git diff --name-only dc50ef47cabc666f449487344c37f2c81b6a7e29 HEAD -- eng servers .config)"
+          git worktree add --detach "$RUNNER_TEMP/upstream" b6007b0fd9948cc763cbba48a8077ad660645d7c
+          git log -1 --oneline dc50ef47cabc666f449487344c37f2c81b6a7e29
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.403
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Restore pinned packer and MCPB unpacker
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet --version
+          dotnet tool restore
+          dotnet tool list --local
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-fund --no-audit @anthropic-ai/mcpb@2.1.2
+      - name: Repack Azure binaries, compare ZIP entries and launch the unpacked server
+        shell: bash
+        run: python3 -u .github/verify-mcpb-4203.py
+      - name: Run Pester regression tests
+        if: always()
+        shell: pwsh
+        run: |
+          Save-Module Pester -Path $env:RUNNER_TEMP -RequiredVersion 5.7.1 -Repository PSGallery -Force
+          Import-Module "$env:RUNNER_TEMP/Pester/5.7.1/Pester.psd1"
+          Invoke-Pester -Path ./eng/scripts/helpers/McpbHelpers.Tests.ps1 -CI -Output Detailed
